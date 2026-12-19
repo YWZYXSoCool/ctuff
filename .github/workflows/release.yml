@@ -27,14 +27,13 @@ jobs:
 
       - name: Fetch vendor dependencies
         run: |
-          git clone --depth 1 https://github.com/cofyc/argparse.git vendor/argparse
           git clone --depth 1 https://github.com/DaveGamble/cJSON.git vendor/cJSON
 
       - name: Bootstrap ctuff
         run: |
           clang -std=c23 -Wall -Wextra -D_GNU_SOURCE -DCJSON_HIDE_SYMBOLS \
-            -Isrc -Ivendor/argparse -Ivendor/cJSON \
-            src/*.c src/*/*.c vendor/argparse/argparse.c vendor/cJSON/cJSON.c \
+            -Isrc -Ivendor/cJSON \
+            src/*.c src/*/*.c vendor/cJSON/cJSON.c \
             -o ctuff
 
       - name: Build release binary
@@ -66,15 +65,14 @@ jobs:
       - name: Fetch vendor dependencies
         shell: bash
         run: |
-          git clone --depth 1 https://github.com/cofyc/argparse.git vendor/argparse
           git clone --depth 1 https://github.com/DaveGamble/cJSON.git vendor/cJSON
 
       - name: Bootstrap ctuff
         shell: bash
         run: |
           clang -std=c23 -Wall -Wextra -D_GNU_SOURCE -DCJSON_HIDE_SYMBOLS \
-            -Isrc -Ivendor/argparse -Ivendor/cJSON \
-            src/*.c src/*/*.c vendor/argparse/argparse.c vendor/cJSON/cJSON.c \
+            -Isrc -Ivendor/cJSON \
+            src/*.c src/*/*.c vendor/cJSON/cJSON.c \
             -o ctuff.exe
 
       - name: Build release binary

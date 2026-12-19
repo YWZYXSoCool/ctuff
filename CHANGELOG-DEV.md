@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `src/cli/cmd_new.c`: `new_handler`, `init_handler` and project scaffolding helpers (`dir_name`, `valid_dir_name`, `create_default_config`, `init_in_dir`).
 - `src/json.h`: `DEFINE_CLEANUP(cJSON)` so `cJSON *` values can be released with `AUTO(cJSON)`.
 - `DEFINE_CLEANUP(BuildConfig)` in `src/config/build_config.h`.
+- `src/cli/option.h` / `src/cli/option.c`: declarative option tables, a two-pass CLI parser that locates the command before selecting its option set, and argparse-style help/usage rendering.
 
 ### Changed
 
@@ -38,8 +39,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `append_config_args`: declare `arg` inside each loop body so it is released at the end of every iteration.
 - `src/cleanup.h`: add `CLEANUP_NAME(name)` for the `ctuff_<name>_cleanup` identifier; `DEFINE_CLEANUP` and `AUTO` now both expand through it instead of repeating the token pasting.
 - Correct `ci.yaml` and `release.yaml` so they can run correct compile command
-- Type error-returning APIs as `CtuffErr` instead of `int`: `ss_add` / `ss_adopt` / `ss_finalize`, `ctuff_build`, `CommandHandler` and its handlers, `build_config_from_json`, `project_load`, `dep_*`, `glob_expand`, `write_file`, `ensure_dir`, `remove_path`, and the internal helpers that propagate their error codes; `run_command`, `parse_options`, boolean predicates and `ctuff_exit_code` keep `int`.
+- Type error-returning APIs as `CtuffErr` instead of `int`: `ss_add` / `ss_adopt` / `ss_finalize`, `ctuff_build`, `CommandHandler` and its handlers, `build_config_from_json`, `project_load`, `dep_*`, `glob_expand`, `write_file`, `ensure_dir`, `remove_path`, and the internal helpers that propagate their error codes; `run_command`, boolean predicates and `ctuff_exit_code` keep `int`.
+- Replace argparse with `cli_parse` / `cli_free` from `src/cli/option.c`; parse errors now flow through `CtuffErr` and the single error exit in `main`.
+- `Command` now carries its own option table, positional-argument help text and a passthrough flag; handlers receive `CommandArgs` instead of raw `argc` / `argv` and no longer parse options themselves.
 
 ### Removed
 
 - Stop tracking the local-only `compile_commands.json` and ignore it via `.gitignore`.
+- Remove the `parse_options` wrapper, all `argparse.h` includes and the argparse dependency from `ctuff.json`, README and CI workflows.
