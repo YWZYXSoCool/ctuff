@@ -2,6 +2,7 @@
 
 #include <stdio.h>
 
+#include "cleanup.h"
 #include "cli/command.h"
 #include "error.h"
 #include "log.h"
@@ -22,8 +23,8 @@ int main(int argc, const char **argv) {
         return 0;
     }
 
-    global.cwd = get_cwd();
-    if (!global.cwd) {
+    AUTO_FREE char *cwd = get_cwd();
+    if (!cwd) {
         error("%s\n", ctuff_last_msg());
         return ctuff_exit_code(g_last_err);
     }
@@ -38,9 +39,8 @@ int main(int argc, const char **argv) {
         return ctuff_exit_code(parse_result);
     }
 
-    global.cc = parsed.opts.cc;
-    global.verbose = parsed.opts.verbose;
-    g_log_verbose = parsed.opts.verbose;
+    Global global = {cwd, parsed.opts};
+    g_log_verbose = global.opts.verbose;
 
     CtuffErr result = CTUFF_OK;
 
@@ -52,7 +52,7 @@ int main(int argc, const char **argv) {
     } else if (!parsed.command) {
         cli_print_help(stdout, commands, command_count, global_options, NULL);
     } else {
-        CommandArgs args = {&parsed.opts, parsed.args, parsed.arg_count};
+        CommandArgs args = {&global, parsed.args, parsed.arg_count};
         result = parsed.command->handler(&args);
         if (result != CTUFF_OK && g_last_err != CTUFF_OK)
             error("%s\n", ctuff_last_msg());

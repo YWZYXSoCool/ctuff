@@ -20,7 +20,6 @@
 
 #define BUILD_DIR "build"
 
-Global global = {0};
 int g_log_verbose = 0;
 
 static const Option build_options[] = {
@@ -39,14 +38,12 @@ static const Option fmt_options[] = {
 };
 
 static CtuffErr build_handler(const CommandArgs *args) {
-    return ctuff_build(args->opts->release, NULL);
+    return ctuff_build(args->global, args->global->opts.release, NULL);
 }
 
 static CtuffErr clean_handler(const CommandArgs *args) {
-    (void)args;
-
     AUTO_FREE char *build_dir =
-        str_format("%s" CTUFF_PATH_SEP BUILD_DIR, global.cwd);
+        str_format("%s" CTUFF_PATH_SEP BUILD_DIR, args->global->cwd);
     if (!build_dir)
         return ctuff_err_fmt(CTUFF_ERR_NOMEM, "Cannot build clean path");
 
@@ -64,7 +61,7 @@ static CtuffErr run_handler(const CommandArgs *args) {
     AUTO(Strings) Strings run_args = {0};
     AUTO_FREE char *artifact = NULL;
 
-    if (ctuff_build(args->opts->release, &artifact) != 0)
+    if (ctuff_build(args->global, args->global->opts.release, &artifact) != 0)
         return g_last_err;
 
     ss_add(&run_args, artifact);
@@ -94,8 +91,8 @@ static CtuffErr fmt_handler(const CommandArgs *args) {
     }
 
     ss_add(&fmt_args, "clang-format");
-    ss_add(&fmt_args, args->opts->check ? "--dry-run" : "-i");
-    if (args->opts->check)
+    ss_add(&fmt_args, args->global->opts.check ? "--dry-run" : "-i");
+    if (args->global->opts.check)
         ss_add(&fmt_args, "--Werror");
 
     for (size_t i = 0; i < ss_len(&sources); i++)
