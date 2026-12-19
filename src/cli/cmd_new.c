@@ -126,12 +126,12 @@ CtuffErr init_handler(const CommandArgs *args) {
         return ctuff_err_fmt(CTUFF_ERR_INVALID_ARG,
                              "Usage: " CTUFF_NAME " init");
 
-    AUTO_FREE char *name = dir_name(global.cwd);
+    AUTO_FREE char *name = dir_name(args->global->cwd);
     if (!name)
         return ctuff_err_fmt(CTUFF_ERR_INVALID_ARG,
                              "Cannot determine the project name");
 
-    return init_in_dir(global.cwd, name);
+    return init_in_dir(args->global->cwd, name);
 }
 
 CtuffErr new_handler(const CommandArgs *args) {
@@ -145,7 +145,7 @@ CtuffErr new_handler(const CommandArgs *args) {
                              name);
 
     AUTO_FREE char *dir =
-        str_format("%s%s%s", global.cwd, CTUFF_PATH_SEP, name);
+        str_format("%s%s%s", args->global->cwd, CTUFF_PATH_SEP, name);
     if (!dir)
         return ctuff_err_set(CTUFF_ERR_NOMEM);
 

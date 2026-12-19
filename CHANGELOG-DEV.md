@@ -41,6 +41,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Correct `ci.yaml` and `release.yaml` so they can run correct compile command
 - Type error-returning APIs as `CtuffErr` instead of `int`: `ss_add` / `ss_adopt` / `ss_finalize`, `ctuff_build`, `CommandHandler` and its handlers, `build_config_from_json`, `project_load`, `dep_*`, `glob_expand`, `write_file`, `ensure_dir`, `remove_path`, and the internal helpers that propagate their error codes; `run_command`, boolean predicates and `ctuff_exit_code` keep `int`.
 - Replace argparse with `cli_parse` / `cli_free` from `src/cli/option.c`; parse errors now flow through `CtuffErr` and the single error exit in `main`.
+- CLI options can now appear before or after the command; each command declares its own options and positional-argument range, `run` forwards trailing arguments, and `--help` renders command-specific help.
+- Pass `Global` explicitly through `CommandArgs` and `ctuff_build` instead of using a global variable.
 - `Command` now carries its own option table, positional-argument help text and a passthrough flag; handlers receive `CommandArgs` instead of raw `argc` / `argv` and no longer parse options themselves.
 
 ### Removed

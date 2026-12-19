@@ -42,7 +42,7 @@ jobs:
           ./ctuff install
 
       - name: CLI smoke tests
-        run: bash tests/cli.sh "$PWD/ctuff"
+        run: bash scripts/cli-smoke.sh "$PWD/ctuff"
 
       - name: Build and run
         run: |
@@ -105,7 +105,7 @@ jobs:
 
       - name: CLI smoke tests
         shell: bash
-        run: bash tests/cli.sh "$PWD/ctuff.exe"
+        run: bash scripts/cli-smoke.sh "$PWD/ctuff.exe"
 
       - name: Build and run
         shell: bash

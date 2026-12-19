@@ -35,8 +35,8 @@ static CtuffErr collect_project_sources(const BuildConfig *build,
     return CTUFF_OK;
 }
 
-CtuffErr ctuff_build(int use_release, char **artifact) {
-    const char *cwd = global.cwd;
+CtuffErr ctuff_build(const Global *global, int use_release, char **artifact) {
+    const char *cwd = global->cwd;
 
     AUTO(Project) Project project = {0};
     AUTO(Strings) Strings sources = {0};
@@ -63,7 +63,7 @@ CtuffErr ctuff_build(int use_release, char **artifact) {
     if (!artifact_path)
         return ctuff_err_fmt(CTUFF_ERR_NOMEM, "Cannot build artifact path");
 
-    const char *cc = global.cc ? global.cc : project.build.cc;
+    const char *cc = global->opts.cc ? global->opts.cc : project.build.cc;
     if (!cc)
         return ctuff_err_set(CTUFF_ERR_CLI_CC_UNSET);
 

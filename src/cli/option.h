@@ -19,6 +19,11 @@ typedef struct {
     int check;
 } CliOptions;
 
+typedef struct {
+    char *cwd;
+    CliOptions opts;
+} Global;
+
 typedef enum {
     OPTION_TYPE_FLAG,
     OPTION_TYPE_STRING,
@@ -40,7 +45,7 @@ typedef struct {
 #define OPTION_END() {0, NULL, OPTION_TYPE_FLAG, 0, NULL}
 
 typedef struct {
-    const CliOptions *opts;
+    const Global *global;
     const char *const *args;
     size_t count;
 } CommandArgs;

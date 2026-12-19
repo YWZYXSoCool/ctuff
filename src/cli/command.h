@@ -4,13 +4,6 @@
 #include "cli/option.h"
 #include "error.h"
 
-typedef struct {
-    char *cwd;
-    const char *cc;
-    int verbose;
-} Global;
-
-extern Global global;
 extern int g_log_verbose;
 
 extern Command commands[];
