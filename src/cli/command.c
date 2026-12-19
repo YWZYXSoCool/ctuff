@@ -5,7 +5,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "argparse.h"
 #include "build/build.h"
 #include "cleanup.h"
 #include "cli/command.h"
@@ -24,36 +23,27 @@
 Global global = {0};
 int g_log_verbose = 0;
 
-int parse_options(struct argparse_option *options, int flags, int argc,
-                  const char **argv) {
-    if (argc <= 0) {
-        return argc;
-    }
+static const Option build_options[] = {
+    OPTION_FLAG(0, "release", release, "build in release mode"),
+    OPTION_END(),
+};
 
-    struct argparse argparse;
-    argparse_init(&argparse, options, NULL, flags);
+static const Option run_options[] = {
+    OPTION_FLAG(0, "release", release, "run the release build"),
+    OPTION_END(),
+};
 
-    return argparse_parse(&argparse, argc, argv);
+static const Option fmt_options[] = {
+    OPTION_FLAG(0, "check", check, "check formatting without modifying files"),
+    OPTION_END(),
+};
+
+static CtuffErr build_handler(const CommandArgs *args) {
+    return ctuff_build(args->opts->release, NULL);
 }
 
-static CtuffErr build_handler(int argc, const char **argv) {
-    int use_release = 0;
-
-    struct argparse_option options[] = {
-        OPT_BOOLEAN(0, "release", &use_release, "build in release mode", NULL,
-                    0, 0),
-        OPT_END(),
-    };
-    parse_options(options, 0, argc, argv);
-
-    return ctuff_build(use_release, NULL);
-}
-
-static CtuffErr clean_handler(int argc, const char **argv) {
-    struct argparse_option options[] = {
-        OPT_END(),
-    };
-    parse_options(options, 0, argc, argv);
+static CtuffErr clean_handler(const CommandArgs *args) {
+    (void)args;
 
     AUTO_FREE char *build_dir =
         str_format("%s" CTUFF_PATH_SEP BUILD_DIR, global.cwd);
@@ -70,25 +60,16 @@ static CtuffErr clean_handler(int argc, const char **argv) {
     return CTUFF_OK;
 }
 
-static CtuffErr run_handler(int argc, const char **argv) {
-    int use_release = 0;
-
+static CtuffErr run_handler(const CommandArgs *args) {
     AUTO(Strings) Strings run_args = {0};
     AUTO_FREE char *artifact = NULL;
 
-    struct argparse_option options[] = {
-        OPT_BOOLEAN(0, "release", &use_release, "run the release build", NULL,
-                    0, 0),
-        OPT_END(),
-    };
-    parse_options(options, 0, argc, argv);
-
-    if (ctuff_build(use_release, &artifact) != 0)
+    if (ctuff_build(args->opts->release, &artifact) != 0)
         return g_last_err;
 
     ss_add(&run_args, artifact);
-    for (int i = 0; i < argc; i++)
-        ss_add(&run_args, argv[i]);
+    for (size_t i = 0; i < args->count; i++)
+        ss_add(&run_args, args->args[i]);
     ss_finalize(&run_args);
 
     if (run_command(ss_argv(&run_args)) != 0)
@@ -97,18 +78,9 @@ static CtuffErr run_handler(int argc, const char **argv) {
     return CTUFF_OK;
 }
 
-/// Command 'fmt' handler
-static CtuffErr fmt_handler(int argc, const char **argv) {
-    int check_only = 0;
+static CtuffErr fmt_handler(const CommandArgs *args) {
     AUTO(Strings) Strings sources = {0};
     AUTO(Strings) Strings fmt_args = {0};
-
-    struct argparse_option options[] = {
-        OPT_BOOLEAN(0, "check", &check_only,
-                    "check formatting without modifying files", NULL, 0, 0),
-        OPT_END(),
-    };
-    parse_options(options, 0, argc, argv);
 
     if (glob_expand("src" CTUFF_PATH_SEP "**" CTUFF_PATH_SEP "*.c", &sources) <
             0 ||
@@ -122,8 +94,8 @@ static CtuffErr fmt_handler(int argc, const char **argv) {
     }
 
     ss_add(&fmt_args, "clang-format");
-    ss_add(&fmt_args, check_only ? "--dry-run" : "-i");
-    if (check_only)
+    ss_add(&fmt_args, args->opts->check ? "--dry-run" : "-i");
+    if (args->opts->check)
         ss_add(&fmt_args, "--Werror");
 
     for (size_t i = 0; i < ss_len(&sources); i++)
@@ -136,61 +108,51 @@ static CtuffErr fmt_handler(int argc, const char **argv) {
     return CTUFF_OK;
 }
 
-static CtuffErr add_handler(int argc, const char **argv) {
-    struct argparse_option options[] = {
-        OPT_END(),
-    };
-    argc = parse_options(options, 0, argc, argv);
-    if (argc != 2)
+static CtuffErr add_handler(const CommandArgs *args) {
+    if (args->count != 2)
         return ctuff_err_fmt(CTUFF_ERR_INVALID_ARG,
                              "Usage: " CTUFF_NAME " add <name> <url>");
-    return dep_add(argv[0], argv[1]);
+    return dep_add(args->args[0], args->args[1]);
 }
 
-static CtuffErr remove_handler(int argc, const char **argv) {
-    struct argparse_option options[] = {
-        OPT_END(),
-    };
-    argc = parse_options(options, 0, argc, argv);
-    if (argc != 1)
+static CtuffErr remove_handler(const CommandArgs *args) {
+    if (args->count != 1)
         return ctuff_err_fmt(CTUFF_ERR_INVALID_ARG,
                              "Usage: " CTUFF_NAME " remove <name>");
-    return dep_remove(argv[0]);
+    return dep_remove(args->args[0]);
 }
 
-static CtuffErr install_handler(int argc, const char **argv) {
-    struct argparse_option options[] = {
-        OPT_END(),
-    };
-    argc = parse_options(options, 0, argc, argv);
-    if (argc != 0)
+static CtuffErr install_handler(const CommandArgs *args) {
+    if (args->count != 0)
         return ctuff_err_fmt(CTUFF_ERR_INVALID_ARG,
                              "Usage: " CTUFF_NAME " install");
     return dep_install_all();
 }
 
-static CtuffErr uninstall_handler(int argc, const char **argv) {
-    struct argparse_option options[] = {
-        OPT_END(),
-    };
-    argc = parse_options(options, 0, argc, argv);
-    if (argc > 1)
+static CtuffErr uninstall_handler(const CommandArgs *args) {
+    if (args->count > 1)
         return ctuff_err_fmt(CTUFF_ERR_INVALID_ARG,
                              "Usage: " CTUFF_NAME " uninstall [name]");
-    return dep_uninstall(argc == 1 ? argv[0] : NULL);
+    return dep_uninstall(args->count == 1 ? args->args[0] : NULL);
 }
 
 Command commands[] = {
-    {"build", "build the project", build_handler},
-    {"clean", "remove build outputs", clean_handler},
-    {"run", "build and run the project", run_handler},
-    {"fmt", "format sources with clang-format", fmt_handler},
-    {"add", "declare a dependency", add_handler},
-    {"remove", "remove a dependency declaration", remove_handler},
-    {"install", "install declared dependencies", install_handler},
-    {"i", "alias for install", install_handler},
-    {"uninstall", "delete installed dependency files", uninstall_handler},
-    {"new", "create a new project directory", new_handler},
-    {"init", "initialize a project in the current directory", init_handler},
+    {"build", "build the project", NULL, build_options, 0, 0, 0, build_handler},
+    {"clean", "remove build outputs", NULL, NULL, 0, 0, 0, clean_handler},
+    {"run", "build and run the project", "[args...]", run_options, 0, SIZE_MAX,
+     1, run_handler},
+    {"fmt", "format sources with clang-format", NULL, fmt_options, 0, 0, 0,
+     fmt_handler},
+    {"add", "declare a dependency", "<name> <url>", NULL, 2, 2, 0, add_handler},
+    {"remove", "remove a dependency", "<name>", NULL, 1, 1, 0, remove_handler},
+    {"install", "install declared dependencies", NULL, NULL, 0, 0, 0,
+     install_handler},
+    {"i", "alias for install", NULL, NULL, 0, 0, 0, install_handler},
+    {"uninstall", "delete installed dependency files", "[name]", NULL, 0, 1, 0,
+     uninstall_handler},
+    {"new", "create a new project directory", "<name>", NULL, 1, 1, 0,
+     new_handler},
+    {"init", "initialize a project in the current directory", NULL, NULL, 0, 0,
+     0, init_handler},
 };
-int command_count = sizeof(commands) / sizeof(commands[0]);
+size_t command_count = sizeof(commands) / sizeof(commands[0]);

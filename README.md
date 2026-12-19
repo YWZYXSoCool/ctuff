@@ -35,8 +35,8 @@ or you can use your toolchain like clang:
 
 ```bash
 clang -std=c23 -Wall -Wextra -DCJSON_HIDE_SYMBOLS \
-    -Isrc -Ivendor/argparse -Ivendor/cJSON \
-    src/*.c src/*/*.c vendor/argparse/argparse.c vendor/cJSON/cJSON.c \
+    -Isrc -Ivendor/cJSON \
+    src/*.c src/*/*.c vendor/cJSON/cJSON.c \
     -o ctuff.exe
 ```
 
@@ -75,7 +75,6 @@ It will create a dir named `hello-world`. If you run it, it will output `Hello w
 
 ## Dependencies
 
-- [argparse](https://github.com/cofyc/argparse)
 - [cJSON](https://github.com/DaveGamble/cJSON)
 
 ## License

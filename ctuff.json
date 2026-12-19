@@ -9,13 +9,6 @@
     "sources": ["src/**/*.c"]
   },
   "deps": {
-    "argparse": {
-      "url": "https://github.com/cofyc/argparse.git",
-      "ctuff": {
-        "include_dirs": ["."],
-        "sources": ["argparse.c"]
-      }
-    },
     "cJSON": {
       "url": "https://github.com/DaveGamble/cJSON.git",
       "ctuff": {

@@ -5,7 +5,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "argparse.h"
 #include "cleanup.h"
 #include "cli/command.h"
 #include "error.h"
@@ -122,12 +121,8 @@ static CtuffErr init_in_dir(const char *dir, const char *name) {
     return create_default_config(dir, name);
 }
 
-CtuffErr init_handler(int argc, const char **argv) {
-    struct argparse_option options[] = {
-        OPT_END(),
-    };
-    argc = parse_options(options, 0, argc, argv);
-    if (argc != 0)
+CtuffErr init_handler(const CommandArgs *args) {
+    if (args->count != 0)
         return ctuff_err_fmt(CTUFF_ERR_INVALID_ARG,
                              "Usage: " CTUFF_NAME " init");
 
@@ -139,16 +134,12 @@ CtuffErr init_handler(int argc, const char **argv) {
     return init_in_dir(global.cwd, name);
 }
 
-CtuffErr new_handler(int argc, const char **argv) {
-    struct argparse_option options[] = {
-        OPT_END(),
-    };
-    argc = parse_options(options, 0, argc, argv);
-    if (argc != 1)
+CtuffErr new_handler(const CommandArgs *args) {
+    if (args->count != 1)
         return ctuff_err_fmt(CTUFF_ERR_INVALID_ARG,
                              "Usage: " CTUFF_NAME " new <name>");
 
-    const char *name = argv[0];
+    const char *name = args->args[0];
     if (!valid_dir_name(name))
         return ctuff_err_fmt(CTUFF_ERR_INVALID_ARG, "Invalid project name: %s",
                              name);
