@@ -4,5 +4,6 @@
 #define RUN_CMD(...) run_command((const char *[]){__VA_ARGS__, NULL})
 
 int run_command(const char *const argv[]);
+int command_exists(const char *name);
 
 #endif

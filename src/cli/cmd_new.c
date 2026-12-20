@@ -14,6 +14,33 @@
 #include "platform/platform.h"
 #include "str.h"
 
+static const char STD_MAKEFILE[] =
+    "CC ?= clang\n"
+    "CFLAGS ?= -std=c23 -Wall -Wextra\n"
+    "SRC := $(wildcard src/*.c src/*/*.c)\n"
+    "ifeq ($(OS),Windows_NT)\n"
+    "SHELL := cmd.exe\n"
+    "MKDIR = if not exist $(subst /,\\\\,$(@D)) mkdir "
+    "$(subst /,\\\\,$(@D))\n"
+    "CLEAN = if exist build rmdir /s /q build\n"
+    "else\n"
+    "MKDIR = mkdir -p $(dir $@)\n"
+    "CLEAN = rm -rf build\n"
+    "endif\n"
+    "ifeq ($(RELEASE),1)\n"
+    "OUT := build/release/$(notdir $(CURDIR))\n"
+    "CFLAGS += -DNDEBUG\n"
+    "else\n"
+    "OUT := build/debug/$(notdir $(CURDIR))\n"
+    "endif\n"
+    "all: $(OUT)\n"
+    "$(OUT): $(SRC)\n"
+    "\t@$(MKDIR)\n"
+    "\t$(CC) $(CFLAGS) -o $@ $(SRC)\n"
+    "clean:\n"
+    "\t$(CLEAN)\n"
+    ".PHONY: all clean\n";
+
 static char *dir_name(const char *path) {
     if (!path || !*path)
         return NULL;
@@ -45,7 +72,18 @@ static int valid_dir_name(const char *name) {
     return 1;
 }
 
-static CtuffErr create_default_config(const char *dir, const char *name) {
+static CtuffErr create_makefile(const char *dir) {
+    AUTO_FREE char *path = str_format("%s%sMakefile", dir, CTUFF_PATH_SEP);
+    if (!path)
+        return ctuff_err_set(CTUFF_ERR_NOMEM);
+    if (write_file(path, STD_MAKEFILE) != CTUFF_OK)
+        return g_last_err;
+    info("Created '%s'\n", path);
+    return CTUFF_OK;
+}
+
+static CtuffErr create_default_config(const char *dir, const char *name,
+                                      int use_make) {
     AUTO_FREE char *path =
         str_format("%s%s" CTUFF_NAME ".json", dir, CTUFF_PATH_SEP);
     if (!path)
@@ -68,6 +106,23 @@ static CtuffErr create_default_config(const char *dir, const char *name) {
         !cJSON_AddArrayToObject(build, "cflags") ||
         !cJSON_AddArrayToObject(build, "defines"))
         return ctuff_err_set(CTUFF_ERR_NOMEM);
+
+    if (use_make) {
+        cJSON *variables = cJSON_AddArrayToObject(build, "variables");
+        if (!cJSON_AddStringToObject(build, "backend", "make") ||
+            !cJSON_AddStringToObject(build, "target", "all") ||
+            !cJSON_AddStringToObject(build, "clean_target", "clean") ||
+            !variables)
+            return ctuff_err_set(CTUFF_ERR_NOMEM);
+
+        cJSON *item = cJSON_CreateString("CC=clang");
+        if (!item)
+            return ctuff_err_set(CTUFF_ERR_NOMEM);
+        if (!cJSON_AddItemToArray(variables, item)) {
+            cJSON_Delete(item);
+            return ctuff_err_set(CTUFF_ERR_NOMEM);
+        }
+    }
 
     cJSON *includes = cJSON_AddArrayToObject(build, "include_dirs");
     cJSON *sources = cJSON_AddArrayToObject(build, "sources");
@@ -109,7 +164,8 @@ static CtuffErr create_default_config(const char *dir, const char *name) {
     return CTUFF_OK;
 }
 
-static CtuffErr init_in_dir(const char *dir, const char *name) {
+static CtuffErr init_in_dir(const char *dir, const char *name,
+                            int new_project) {
     AUTO_FREE char *src = str_format("%s%ssrc", dir, CTUFF_PATH_SEP);
     if (!src)
         return ctuff_err_set(CTUFF_ERR_NOMEM);
@@ -118,7 +174,23 @@ static CtuffErr init_in_dir(const char *dir, const char *name) {
         return ctuff_err_fmt(CTUFF_ERR_PLATFORM_DIR,
                              "Cannot create project directories in '%s'", dir);
 
-    return create_default_config(dir, name);
+    if (new_project && create_makefile(dir) != 0)
+        return g_last_err;
+
+    AUTO_FREE char *makefile = str_format("%s%sMakefile", dir, CTUFF_PATH_SEP);
+    if (!makefile)
+        return ctuff_err_set(CTUFF_ERR_NOMEM);
+
+    int use_make = new_project || path_exists(makefile);
+    if (create_default_config(dir, name, use_make) != 0)
+        return g_last_err;
+
+    if (use_make && !new_project)
+        info("Detected Makefile; adjust 'target', 'artifact' and "
+             "'variables' in '%s%s" CTUFF_NAME ".json' to match it.\n",
+             dir, CTUFF_PATH_SEP);
+
+    return CTUFF_OK;
 }
 
 CtuffErr init_handler(const CommandArgs *args) {
@@ -131,7 +203,7 @@ CtuffErr init_handler(const CommandArgs *args) {
         return ctuff_err_fmt(CTUFF_ERR_INVALID_ARG,
                              "Cannot determine the project name");
 
-    return init_in_dir(args->global->cwd, name);
+    return init_in_dir(args->global->cwd, name, 0);
 }
 
 CtuffErr new_handler(const CommandArgs *args) {
@@ -153,5 +225,5 @@ CtuffErr new_handler(const CommandArgs *args) {
         return ctuff_err_fmt(CTUFF_ERR_CLI_ALREADY_EXISTS,
                              "'%s' already exists", dir);
 
-    return init_in_dir(dir, name);
+    return init_in_dir(dir, name, 1);
 }

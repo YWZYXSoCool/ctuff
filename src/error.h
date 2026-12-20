@@ -36,6 +36,7 @@ typedef enum {
     CTUFF_ERR_CLI_CC_UNSET,
     CTUFF_ERR_CLI_ALREADY_EXISTS,
     CTUFF_ERR_CLI_BUILD_FAILED,
+    CTUFF_ERR_CLI_MAKE_NOT_FOUND,
 } CtuffErr;
 
 typedef enum {
@@ -49,7 +50,7 @@ typedef enum {
 } CtuffExitCode;
 
 static_assert(CTUFF_EXIT_UNKNOWN < 256, "exit codes must fit in 8 bits");
-static_assert(CTUFF_ERR_CLI_BUILD_FAILED <
+static_assert(CTUFF_ERR_CLI_MAKE_NOT_FOUND <
                   CTUFF_ERR_CLI + CTUFF_ERR_SEGMENT_SIZE,
               "last error segment overflowed");
 

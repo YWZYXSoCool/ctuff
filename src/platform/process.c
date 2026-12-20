@@ -13,9 +13,19 @@
 #    include <unistd.h>
 #endif
 
+#include "cleanup.h"
 #include "error.h"
 #include "log.h"
+#include "platform/fs.h"
+#include "platform/platform.h"
 #include "platform/process.h"
+#include "str.h"
+
+#ifdef _WIN32
+#    define CTUFF_PATH_LIST_SEP ';'
+#else
+#    define CTUFF_PATH_LIST_SEP ':'
+#endif
 
 typedef struct {
     char *data;
@@ -213,4 +223,40 @@ int run_command(const char *const argv[]) {
 
     free(sb.data);
     return result;
+}
+
+int command_exists(const char *name) {
+    if (!name || !*name)
+        return 0;
+
+    const char *path = getenv("PATH");
+    if (!path)
+        return 0;
+
+    const char *start = path;
+    for (;;) {
+        const char *end = strchr(start, CTUFF_PATH_LIST_SEP);
+        size_t len = end ? (size_t)(end - start) : strlen(start);
+
+        if (len > 0) {
+            AUTO_FREE char *dir = str_format("%.*s", (int)len, start);
+            if (dir) {
+                AUTO_FREE char *candidate =
+                    str_format("%s%s%s", dir, CTUFF_PATH_SEP, name);
+                if (candidate && path_exists(candidate))
+                    return 1;
+#ifdef _WIN32
+                AUTO_FREE char *with_suffix =
+                    str_format("%s%s%s.exe", dir, CTUFF_PATH_SEP, name);
+                if (with_suffix && path_exists(with_suffix))
+                    return 1;
+#endif
+            }
+        }
+
+        if (!end)
+            break;
+        start = end + 1;
+    }
+    return 0;
 }

@@ -1,12 +1,12 @@
 {
+  "$schema": "./ctuff.schema.json",
   "name": "ctuff",
   "version": "0.0.1",
   "build": {
-    "cc": "clang",
-    "cflags": [],
-    "defines": ["CJSON_HIDE_SYMBOLS"],
-    "include_dirs": ["src"],
-    "sources": ["src/**/*.c"]
+    "backend": "make",
+    "target": "all",
+    "clean_target": "clean",
+    "variables": ["CC=clang"]
   },
   "deps": {
     "cJSON": {

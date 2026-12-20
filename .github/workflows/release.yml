@@ -31,10 +31,8 @@ jobs:
 
       - name: Bootstrap ctuff
         run: |
-          clang -std=c23 -Wall -Wextra -D_GNU_SOURCE -DCJSON_HIDE_SYMBOLS \
-            -Isrc -Ivendor/cJSON \
-            src/*.c src/*/*.c vendor/cJSON/cJSON.c \
-            -o ctuff
+          make CC=clang
+          cp build/debug/ctuff ./ctuff
 
       - name: Build release binary
         run: |
@@ -67,13 +65,15 @@ jobs:
         run: |
           git clone --depth 1 https://github.com/DaveGamble/cJSON.git vendor/cJSON
 
+      - name: Install GNU make
+        shell: bash
+        run: choco install make -y
+
       - name: Bootstrap ctuff
         shell: bash
         run: |
-          clang -std=c23 -Wall -Wextra -D_GNU_SOURCE -DCJSON_HIDE_SYMBOLS \
-            -Isrc -Ivendor/cJSON \
-            src/*.c src/*/*.c vendor/cJSON/cJSON.c \
-            -o ctuff.exe
+          make CC=clang
+          cp build/debug/ctuff ./ctuff.exe
 
       - name: Build release binary
         shell: bash

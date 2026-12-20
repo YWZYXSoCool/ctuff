@@ -58,6 +58,8 @@ const char *ctuff_err_msg(CtuffErr err) {
         return "Target already exists";
     case CTUFF_ERR_CLI_BUILD_FAILED:
         return "Build failed";
+    case CTUFF_ERR_CLI_MAKE_NOT_FOUND:
+        return "make not found or Makefile missing";
     }
 
     if (err >= CTUFF_ERR_CONFIG && err < CTUFF_ERR_DEP)

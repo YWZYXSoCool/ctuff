@@ -8,6 +8,7 @@
 #include "build/build.h"
 #include "cleanup.h"
 #include "cli/command.h"
+#include "config/project.h"
 #include "dep/dep.h"
 #include "error.h"
 #include "log.h"
@@ -42,6 +43,40 @@ static CtuffErr build_handler(const CommandArgs *args) {
 }
 
 static CtuffErr clean_handler(const CommandArgs *args) {
+    AUTO(Project) Project project = {0};
+    int use_make = 0;
+    const char *clean_target = "clean";
+
+    if (project_load(CTUFF_NAME ".json", &project) == 0) {
+        use_make = project.build.backend == BUILD_BACKEND_MAKE;
+        if (project.build.clean_target)
+            clean_target = project.build.clean_target;
+    } else {
+        ctuff_err_set(CTUFF_OK);
+    }
+
+    if (use_make && *clean_target) {
+        AUTO_FREE char *makefile =
+            str_format("%s%sMakefile", args->global->cwd, CTUFF_PATH_SEP);
+        if (!makefile)
+            return ctuff_err_fmt(CTUFF_ERR_NOMEM, "Cannot build Makefile path");
+        if (!path_exists(makefile) || !command_exists("make"))
+            return ctuff_err_set(CTUFF_ERR_CLI_MAKE_NOT_FOUND);
+
+        AUTO(Strings) Strings clean_args = {0};
+        ss_init(&clean_args);
+        if (ss_add(&clean_args, "make") != 0 ||
+            ss_add(&clean_args, clean_target) != 0)
+            return g_last_err;
+        ss_finalize(&clean_args);
+
+        int ret = run_command(ss_argv(&clean_args));
+        if (ret != 0)
+            return ctuff_err_fmt(CTUFF_ERR_CLI_BUILD_FAILED,
+                                 "make %s exited with %d", clean_target, ret);
+        info("Ran 'make %s'\n", clean_target);
+    }
+
     AUTO_FREE char *build_dir =
         str_format("%s" CTUFF_PATH_SEP BUILD_DIR, args->global->cwd);
     if (!build_dir)
