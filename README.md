@@ -31,13 +31,10 @@ Then run:
 ctuff build
 ```
 
-or you can use your toolchain like clang:
+or you can use make:
 
 ```bash
-clang -std=c23 -Wall -Wextra -DCJSON_HIDE_SYMBOLS \
-    -Isrc -Ivendor/cJSON \
-    src/*.c src/*/*.c vendor/cJSON/cJSON.c \
-    -o ctuff.exe
+make
 ```
 
 Then check the build/debug.
