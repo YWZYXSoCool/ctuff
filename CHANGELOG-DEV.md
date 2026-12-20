@@ -17,6 +17,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `src/json.h`: `DEFINE_CLEANUP(cJSON)` so `cJSON *` values can be released with `AUTO(cJSON)`.
 - `DEFINE_CLEANUP(BuildConfig)` in `src/config/build_config.h`.
 - `src/cli/option.h` / `src/cli/option.c`: declarative option tables, a two-pass CLI parser that locates the command before selecting its option set, and argparse-style help/usage rendering.
+- `BuildBackend` (`BUILD_BACKEND_DIRECT` / `BUILD_BACKEND_MAKE`) and `BuildConfig` fields `backend`, `target`, `clean_target`, `artifact`, `force` and `variables`, with defaults and JSON parsing in `src/config/build_config.c`.
+- `CTUFF_ERR_CLI_MAKE_NOT_FOUND` in the 400 segment (exit code 5) for a missing Makefile or a `make` executable that is not on PATH.
+- `command_exists` in `src/platform/process.c`: scan PATH for an executable.
+- `Makefile`: canonical root build entry with `all`, `clean`, `RELEASE=1`, debug/release output paths and OS-dependent recipes.
+- `scripts/make-bootstrap.sh`: two-round make bootstrap (seed build, self rebuild, CLI smoke, `make clean`, full rebuild).
+- `ctuff.schema.json`: JSON Schema for `ctuff.json`, referenced from the root config with `$schema`.
+- `new` now writes a std project `Makefile` plus a make-backend `ctuff.json`; `init` detects an existing Makefile and prints adjustment hints.
 
 ### Changed
 
@@ -44,8 +51,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CLI options can now appear before or after the command; each command declares its own options and positional-argument range, `run` forwards trailing arguments, and `--help` renders command-specific help.
 - Pass `Global` explicitly through `CommandArgs` and `ctuff_build` instead of using a global variable.
 - `Command` now carries its own option table, positional-argument help text and a passthrough flag; handlers receive `CommandArgs` instead of raw `argc` / `argv` and no longer parse options themselves.
+- Add a configurable make backend: `ctuff build` / `ctuff run` dispatch on `build.backend`, and the make path invokes `make <target> [NAME=value ...]` via `run_command` without calling `dep_compile_args`.
+- Keep the direct backend fully compatible; make is opt-in through configuration only.
+- `--cc` filters existing `CC=` entries before appending the new compiler; `--release` appends `RELEASE=1` and switches the artifact path; `force: true` appends `-B`.
+- `resolve_artifact` in `src/build/build.c`: an explicit `artifact` is shared by debug and release, otherwise `build/<mode>/<name><suffix>` is derived.
+- `ctuff clean`: make projects run `make <clean_target>` before removing `build/`; `clean_target: ""` skips make clean and only removes `build/`.
+- Root `ctuff.json` switched to the make backend with `target`, `clean_target` and `variables: ["CC=clang"]`; `deps` unchanged.
+- CI and release Bootstrap steps now use `make CC=clang` and copy the artifact to the root binary path; Windows jobs install GNU make with `choco install make -y` before Bootstrap.
+- Both Bootstrap and the self-bootstrap script pass `CC=clang` explicitly because make's built-in `CC=cc` overrides `CC ?= clang`.
+- Root and generated std Makefiles set `SHELL := cmd.exe` on Windows and use `if not exist ... mkdir` / `if exist ... rmdir /s /q`, so builds work when `sh.exe` is absent from PATH.
+- `CTUFF_VERSION` stays `0.0.1`; `README.md` and `CHANGELOG.md` are unchanged.
 
 ### Removed
 
 - Stop tracking the local-only `compile_commands.json` and ignore it via `.gitignore`.
 - Remove the `parse_options` wrapper, all `argparse.h` includes and the argparse dependency from `ctuff.json`, README and CI workflows.
+
+### Fixed
+
+- Windows artifact naming: make's `clang -o build/debug/ctuff` does not append `.exe`; the make backend now copies the produced binary with a binary-safe helper so `ctuff run` and release packaging find `<artifact>.exe`.
