@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ctuff.schema.json",
+  "title": "ctuff project configuration",
+  "description": "Schema for ctuff.json. Describes the project metadata, build backends, and declared dependencies.",
+  "type": "object",
+  "required": ["name", "version", "build"],
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Optional path or URI to this schema for editor validation."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Project name. Used as the default artifact basename in build/<mode>/<name>."
+    },
+    "version": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Project version string."
+    },
+    "build": {
+      "$ref": "#/$defs/buildConfig"
+    },
+    "deps": {
+      "type": "object",
+      "description": "Declared dependencies. Required by direct builds and by the dependency commands; the make backend does not read it.",
+      "additionalProperties": {
+        "$ref": "#/$defs/dependency"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "stringList": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "buildConfig": {
+      "type": "object",
+      "description": "Build settings shared by the root build object and inline dependency build configs.",
+      "properties": {
+        "backend": {
+          "type": "string",
+          "enum": ["direct", "make"],
+          "default": "direct",
+          "description": "Build backend. 'direct' invokes the compiler directly; 'make' invokes make with the configured target and variables."
+        },
+        "cc": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Default C compiler for the direct backend. Overridden by the global --cc option."
+        },
+        "cflags": {
+          "$ref": "#/$defs/stringList",
+          "description": "Extra compiler flags for the direct backend."
+        },
+        "defines": {
+          "$ref": "#/$defs/stringList",
+          "description": "Preprocessor definitions for the direct backend, without the -D prefix."
+        },
+        "include_dirs": {
+          "$ref": "#/$defs/stringList",
+          "description": "Include directories for the direct backend, without the -I prefix."
+        },
+        "sources": {
+          "$ref": "#/$defs/stringList",
+          "description": "Glob patterns for source files. When empty, src/**/*.c is used."
+        },
+        "target": {
+          "type": "string",
+          "minLength": 1,
+          "default": "all",
+          "description": "make target invoked by the make backend."
+        },
+        "clean_target": {
+          "type": "string",
+          "default": "clean",
+          "description": "make target used by ctuff clean. An empty string skips make clean and only removes build/."
+        },
+        "artifact": {
+          "type": "string",
+          "description": "Explicit output path. When empty or omitted, build/<mode>/<name><suffix> is derived. An explicit path is used for both debug and release."
+        },
+        "force": {
+          "type": "boolean",
+          "default": false,
+          "description": "Append -B to the make invocation to force a rebuild."
+        },
+        "variables": {
+          "type": "array",
+          "description": "make command-line variables in NAME=value form. Passed after the target.",
+          "items": {
+            "type": "string",
+            "pattern": "^[^=]+=.*$"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "dependency": {
+      "type": "object",
+      "description": "A declared dependency. Build settings can be inlined here or placed in vendor/<name>/ctuff.json.",
+      "properties": {
+        "url": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Git URL used by ctuff install."
+        },
+        "ctuff": {
+          "$ref": "#/$defs/buildConfig",
+          "description": "Inline build config used when vendor/<name>/ctuff.json is absent."
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}
